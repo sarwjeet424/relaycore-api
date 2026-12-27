@@ -1,0 +1,40 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: relaycore-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-relaycore}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-relaycore_local_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-relaycore}
+    ports:
+      - "5432:5432"
+    volumes:
+      - relaycore_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-relaycore} -d ${POSTGRES_DB:-relaycore}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: relaycore-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      APP_NAME: relaycore-api
+      LOG_LEVEL: info
+      DATABASE_URL: postgresql://${POSTGRES_USER:-relaycore}:${POSTGRES_PASSWORD:-relaycore_local_dev}@postgres:5432/${POSTGRES_DB:-relaycore}?schema=public
+      WEBHOOK_MAX_RETRIES: 5
+    ports:
+      - "3000:3000"
+
+volumes:
+  relaycore_pgdata:

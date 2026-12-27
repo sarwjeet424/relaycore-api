@@ -1,0 +1,13 @@
+node_modules
+dist
+coverage
+.git
+.env
+.env.*
+prisma/*.db
+prisma/*.db-journal
+*.log
+docs
+postman
+test
+README.md

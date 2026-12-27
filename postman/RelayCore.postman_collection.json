@@ -1,0 +1,138 @@
+{
+  "info": {
+    "name": "RelayCore API",
+    "description": "Multi-tenant messaging platform REST API with idempotent webhooks, strict status transitions, and cursor pagination.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000" },
+    { "key": "tenantId", "value": "tenant-a" },
+    { "key": "conversationId", "value": "conv-100" },
+    { "key": "messageId", "value": "" },
+    { "key": "cursor", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "Create Message",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json?.data?.id) pm.collectionVariables.set('messageId', json.data.id);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "x-tenant-id", "value": "{{tenantId}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"tenantId\": \"{{tenantId}}\",\n  \"conversationId\": \"{{conversationId}}\",\n  \"to\": \"+919876543210\",\n  \"text\": \"Your Order has shipped\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/messages"
+      }
+    },
+    {
+      "name": "Get Message By ID",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "x-tenant-id", "value": "{{tenantId}}" }],
+        "url": "{{baseUrl}}/api/v1/messages/{{messageId}}"
+      }
+    },
+    {
+      "name": "List Conversation Messages",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "x-tenant-id", "value": "{{tenantId}}" }],
+        "url": "{{baseUrl}}/api/v1/conversations/{{conversationId}}/messages?limit=20"
+      }
+    },
+    {
+      "name": "Webhook - SENT",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"eventId\": \"evt-001\",\n  \"messageId\": \"{{messageId}}\",\n  \"status\": \"SENT\",\n  \"occurredAt\": \"2026-10-16T08:25:00.000Z\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/webhooks/provider"
+      }
+    },
+    {
+      "name": "Webhook - DELIVERED",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"eventId\": \"evt-002\",\n  \"messageId\": \"{{messageId}}\",\n  \"status\": \"DELIVERED\",\n  \"occurredAt\": \"2026-10-16T08:30:00.000Z\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/webhooks/provider"
+      }
+    },
+    {
+      "name": "Webhook - READ",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"eventId\": \"evt-003\",\n  \"messageId\": \"{{messageId}}\",\n  \"status\": \"READ\",\n  \"occurredAt\": \"2026-10-16T08:35:00.000Z\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/webhooks/provider"
+      }
+    },
+    {
+      "name": "Webhook - Duplicate (Idempotent)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"eventId\": \"evt-002\",\n  \"messageId\": \"{{messageId}}\",\n  \"status\": \"DELIVERED\",\n  \"occurredAt\": \"2026-10-16T08:30:00.000Z\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/webhooks/provider"
+      }
+    },
+    {
+      "name": "Webhook - Out-of-Order (Ignored)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"eventId\": \"evt-004-late-sent\",\n  \"messageId\": \"{{messageId}}\",\n  \"status\": \"SENT\",\n  \"occurredAt\": \"2026-10-16T08:20:00.000Z\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/webhooks/provider"
+      }
+    },
+    {
+      "name": "Webhook - Unknown Message (404)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"eventId\": \"evt-unknown-1\",\n  \"messageId\": \"msg-does-not-exist\",\n  \"status\": \"DELIVERED\",\n  \"occurredAt\": \"2026-10-16T08:30:00.000Z\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/webhooks/provider"
+      }
+    }
+  ]
+}

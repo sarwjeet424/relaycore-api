@@ -1,0 +1,67 @@
+// PostgreSQL schema template for production / Docker Compose deployments.
+// To use PostgreSQL, copy this file over prisma/schema.prisma and run:
+//   npx prisma generate && npx prisma migrate deploy
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum MessageStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  READ
+  FAILED
+}
+
+enum WebhookOutcome {
+  APPLIED
+  IGNORED_OUT_OF_ORDER
+  NO_OP_SAME_STATUS
+  UNMATCHED_MESSAGE
+}
+
+model Message {
+  id             String         @id @default(uuid())
+  tenantId       String         @map("tenant_id")
+  conversationId String         @map("conversation_id")
+  to             String
+  text           String
+  status         MessageStatus  @default(QUEUED)
+  version        Int            @default(0)
+  sentAt         DateTime?      @map("sent_at")
+  deliveredAt    DateTime?      @map("delivered_at")
+  readAt         DateTime?      @map("read_at")
+  failedAt       DateTime?      @map("failed_at")
+  lastEventAt    DateTime?      @map("last_event_at")
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+  webhookEvents  WebhookEvent[]
+
+  @@index([tenantId, conversationId, createdAt, id], name: "idx_messages_tenant_conv_cursor")
+  @@index([tenantId, id], name: "idx_messages_tenant_id")
+  @@map("messages")
+}
+
+model WebhookEvent {
+  id            String         @id @default(uuid())
+  eventId       String         @unique @map("event_id")
+  rawMessageId  String         @map("raw_message_id")
+  messageId     String?        @map("message_id")
+  status        MessageStatus
+  occurredAt    DateTime       @map("occurred_at")
+  outcome       WebhookOutcome @default(APPLIED)
+  reason        String?
+  receivedAt    DateTime       @default(now()) @map("received_at")
+  processedAt   DateTime       @default(now()) @map("processed_at")
+  message       Message?       @relation(fields: [messageId], references: [id], onDelete: SetNull)
+
+  @@index([rawMessageId], name: "idx_webhook_events_raw_message_id")
+  @@index([messageId, occurredAt], name: "idx_webhook_events_message_occurred")
+  @@map("webhook_events")
+}
